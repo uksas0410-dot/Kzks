@@ -14,10 +14,6 @@ jobs:
         with:
           flutter-version: '3.29.3'
           channel: 'stable'
-      - name: Setup Android SDK & NDK
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;25.0.5.1" > /dev/null || sdkmanager "platforms;android-35" "build-tools;35.0.0" > /dev/null
       - name: Create temp Flutter project and copy files
         run: |
           mkdir -p /tmp/flutter_init
