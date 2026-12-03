@@ -20,14 +20,20 @@ jobs:
           flutter create /tmp/flutter_init --platforms=android --project-name mano_spotify
           cp -rn /tmp/flutter_init/android .
           cp -rn /tmp/flutter_init/web . 2>/dev/null || true
-      - name: Fix Android NDK version
+      - name: Configure NDK in Gradle files
         run: |
-          NDK_DIR=$(ls -1 "$ANDROID_HOME/ndk" 2>/dev/null | sort -V | tail -n 1)
-          echo "Using NDK: $NDK_DIR"
-          if [ -n "$NDK_DIR" ]; then
-            find android -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -exec sed -i "s/25\.0\.5\.1/$NDK_DIR/g" {} +
-            grep -rn "ndkVersion" android/ || true
-          fi
+          python3 - << 'EOF'
+          import glob, re
+
+          for path in glob.glob("android/**/build.gradle*", recursive=True):
+              with open(path, "r", encoding="utf-8") as f:
+                  content = f.read()
+              new_content = re.sub(r'ndkVersion\s*=?\s*["\']?[^"\'\s\n]+["\']?', 'ndkVersion = "26.3.11579264"', content)
+              if new_content != content:
+                  with open(path, "w", encoding="utf-8") as f:
+                      f.write(new_content)
+                  print(f"Updated NDK in {path}")
+          EOF
       - name: Get dependencies
         run: flutter pub get
       - name: Build APK
