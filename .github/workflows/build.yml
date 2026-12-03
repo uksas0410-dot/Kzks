@@ -20,6 +20,14 @@ jobs:
           flutter create /tmp/flutter_init --platforms=android --project-name mano_spotify
           cp -rn /tmp/flutter_init/android .
           cp -rn /tmp/flutter_init/web . 2>/dev/null || true
+      - name: Fix Android NDK version
+        run: |
+          NDK_DIR=$(ls -1 "$ANDROID_HOME/ndk" 2>/dev/null | sort -V | tail -n 1)
+          echo "Using NDK: $NDK_DIR"
+          if [ -n "$NDK_DIR" ]; then
+            find android -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -exec sed -i "s/25\.0\.5\.1/$NDK_DIR/g" {} +
+            grep -rn "ndkVersion" android/ || true
+          fi
       - name: Get dependencies
         run: flutter pub get
       - name: Build APK
