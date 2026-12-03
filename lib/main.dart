@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:just_audio/just_audio.dart';
+import 'package:audioplayers/audioplayers.dart';
 
 void main() {
   runApp(const ManoSpotifyApp());
@@ -37,13 +37,13 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int _currentIndex = 1; // Pradedame nuo Paieškos
+  int _currentIndex = 1;
   final AudioPlayer _player = AudioPlayer();
   String? _clientId;
-  
+
   List<dynamic> _tracks = [];
   bool _isLoading = false;
-  
+
   Map<String, dynamic>? _currentTrack;
   bool _isPlaying = false;
 
@@ -51,16 +51,15 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
     _fetchClientId();
-    _player.playerStateStream.listen((state) {
+    _player.onPlayerStateChanged.listen((state) {
       if (mounted) {
         setState(() {
-          _isPlaying = state.playing;
+          _isPlaying = state == PlayerState.playing;
         });
       }
     });
   }
 
-  // Automatiškai gauna viešą SoundCloud client_id
   Future<void> _fetchClientId() async {
     try {
       final homeRes = await http.get(Uri.parse('https://soundcloud.com'));
@@ -70,9 +69,11 @@ class _MainScreenState extends State<MainScreen> {
         final jsRes = await http.get(Uri.parse(match.group(0)!));
         final idMatch = RegExp(r'client_id:"([a-zA-Z0-9]{32})"').firstMatch(jsRes.body);
         if (idMatch != null) {
-          setState(() {
-            _clientId = idMatch.group(1);
-          });
+          if (mounted) {
+            setState(() {
+              _clientId = idMatch.group(1);
+            });
+          }
           break;
         }
       }
@@ -91,14 +92,18 @@ class _MainScreenState extends State<MainScreen> {
       final res = await http.get(url);
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
-        setState(() {
-          _tracks = data['collection'] ?? [];
-        });
+        if (mounted) {
+          setState(() {
+            _tracks = data['collection'] ?? [];
+          });
+        }
       }
     } catch (e) {
       debugPrint('Paieškos klaida: $e');
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -108,7 +113,6 @@ class _MainScreenState extends State<MainScreen> {
       final transcodings = track['media']?['transcodings'] as List<dynamic>?;
       if (transcodings == null || transcodings.isEmpty) return;
 
-      // Ieškome progressive (MP3) arba hls srauto
       final progressive = transcodings.firstWhere(
         (t) => t['format']?['protocol'] == 'progressive',
         orElse: () => transcodings.first,
@@ -119,11 +123,13 @@ class _MainScreenState extends State<MainScreen> {
       if (streamRes.statusCode == 200) {
         final streamUrl = jsonDecode(streamRes.body)['url'];
         if (streamUrl != null) {
-          setState(() {
-            _currentTrack = track;
-          });
-          await _player.setUrl(streamUrl);
-          await _player.play();
+          if (mounted) {
+            setState(() {
+              _currentTrack = track;
+            });
+          }
+          await _player.stop();
+          await _player.play(UrlSource(streamUrl));
         }
       }
     } catch (e) {
@@ -252,11 +258,11 @@ class _MainScreenState extends State<MainScreen> {
           ),
           IconButton(
             icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow, color: Colors.white),
-            onPressed: () {
+            onPressed: () async {
               if (_isPlaying) {
-                _player.pause();
+                await _player.pause();
               } else {
-                _player.play();
+                await _player.resume();
               }
             },
           ),
