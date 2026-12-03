@@ -10,7 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.2.0
-  just_audio: ^0.9.40
+  audioplayers: ^6.1.0
 
 flutter:
   uses-material-design: true
